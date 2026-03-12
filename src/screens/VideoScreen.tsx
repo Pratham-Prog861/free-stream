@@ -12,16 +12,12 @@ export default function VideoScreen({ route }: Props) {
   const [videoUrl, setVideoUrl] = useState("");
 
   useEffect(() => {
-    loadVideo();
+    void loadVideo();
   }, []);
 
   const loadVideo = async () => {
     const data = await getVideoDetails(id);
-
-    // videoOnly streams have no audio (DASH); pick the first with both audio+video
-    const stream =
-      data.videoStreams.find((s: any) => !s.videoOnly) ?? data.videoStreams[0];
-    setVideoUrl(stream.url);
+    setVideoUrl(data.playbackUrl);
   };
 
   const player = useVideoPlayer(videoUrl, (player) => {
@@ -30,8 +26,7 @@ export default function VideoScreen({ route }: Props) {
 
   return (
     <View style={styles.container}>
-      {videoUrl && <VideoView player={player} style={styles.video} />}
-
+      {videoUrl ? <VideoView player={player} style={styles.video} nativeControls /> : null}
       <Text style={styles.title}>Video Player</Text>
     </View>
   );
@@ -41,12 +36,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-
   video: {
     width: "100%",
     height: 250,
   },
-
   title: {
     padding: 10,
     fontSize: 18,

@@ -43,3 +43,5 @@ app-example
 /android
 
 .env
+tmp_hls_master.m3u8
+tmp_video_payload.json

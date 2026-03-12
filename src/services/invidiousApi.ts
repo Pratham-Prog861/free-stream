@@ -1,4 +1,5 @@
 import axios, { AxiosError } from "axios";
+import Constants from "expo-constants";
 
 interface InvidiousThumbnail {
   quality: string;
@@ -16,13 +17,14 @@ interface InvidiousVideoItem {
 interface InvidiousFormatStream {
   url: string;
   quality?: string;
+  qualityLabel?: string;
+  resolution?: string;
 }
 
 interface InvidiousAdaptiveFormat {
   url: string;
-  itag?: string;
-  audioSampleRate?: string;
   resolution?: string;
+  audioSampleRate?: string;
 }
 
 interface InvidiousCommentItem {
@@ -45,6 +47,8 @@ interface InvidiousVideoDetail {
   videoThumbnails: InvidiousThumbnail[];
   formatStreams: InvidiousFormatStream[];
   adaptiveFormats: InvidiousAdaptiveFormat[];
+  dashUrl?: string;
+  hlsUrl?: string;
   recommendedVideos?: InvidiousVideoItem[];
 }
 
@@ -61,12 +65,6 @@ export type VideoSummary = {
   uploaderName: string;
 };
 
-export type VideoStreamInfo = {
-  url: string;
-  videoOnly: boolean;
-  quality: string;
-};
-
 export type VideoComment = {
   author: string;
   content: string;
@@ -81,13 +79,20 @@ export type VideoDetailResult = {
   description: string;
   uploaderName: string;
   thumbnail: string;
-  videoStreams: VideoStreamInfo[];
   relatedVideos: VideoSummary[];
+  playbackUrl: string;
+  playbackType: "dash" | "hls" | "progressive";
+  availableQualities: number[];
+  qualityStreams: {
+    key: string;
+    label: string;
+    quality: number | null;
+    url: string;
+  }[];
 };
 
 const SELF_HOSTED_INSTANCE = normalizeInstanceUrl(
-  ((globalThis as { process?: { env?: Record<string, string | undefined> } })
-    .process?.env?.EXPO_PUBLIC_INVIDIOUS_URL as string | undefined) ?? "",
+  process.env.EXPO_PUBLIC_INVIDIOUS_URL ?? "",
 );
 
 const FALLBACK_INSTANCES = [
@@ -124,9 +129,32 @@ function resolveMediaUrl(url: string | undefined, instance: string): string {
   return `${instance}/${url}`;
 }
 
+function extractIpFromText(value: string | undefined): string {
+  if (!value) return "";
+  const match = value.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/);
+  return match?.[0] ?? "";
+}
+
+function getExpoLanCandidates(): string[] {
+  const candidates: string[] = [];
+  const hostUri = (Constants as { expoConfig?: { hostUri?: string } }).expoConfig
+    ?.hostUri;
+  const linkingUri = (Constants as { linkingUri?: string }).linkingUri;
+
+  const hostIp = extractIpFromText(hostUri);
+  const linkIp = extractIpFromText(linkingUri);
+
+  if (hostIp) candidates.push(`http://${hostIp}:3000`);
+  if (linkIp) candidates.push(`http://${linkIp}:3000`);
+
+  return uniqueInstances(candidates);
+}
+
 function resolvePreferredInstances(): string[] {
-  if (!SELF_HOSTED_INSTANCE) return [];
-  return [SELF_HOSTED_INSTANCE];
+  const preferred: string[] = [];
+  if (SELF_HOSTED_INSTANCE) preferred.push(SELF_HOSTED_INSTANCE);
+  preferred.push(...getExpoLanCandidates());
+  return uniqueInstances(preferred);
 }
 
 async function loadRegistryInstances(): Promise<string[]> {
@@ -215,10 +243,7 @@ async function apiGet<T>(path: string): Promise<ApiResponse<T>> {
 
   const status = (lastError as AxiosError | null)?.response?.status;
 
-  if (
-    SELF_HOSTED_INSTANCE.includes("127.0.0.1") ||
-    SELF_HOSTED_INSTANCE.includes("localhost")
-  ) {
+  if (SELF_HOSTED_INSTANCE.includes("127.0.0.1") || SELF_HOSTED_INSTANCE.includes("localhost")) {
     throw new Error(
       "Self-hosted URL uses localhost/127.0.0.1. On a real phone, use your PC LAN IP in EXPO_PUBLIC_INVIDIOUS_URL.",
     );
@@ -270,6 +295,22 @@ function keepVideoItems(items: unknown): InvidiousVideoItem[] {
   );
 }
 
+function parseResolution(value: string | undefined): number {
+  if (!value) return 0;
+  const match = value.match(/(\d{3,4})p/i);
+  if (!match) return 0;
+  return Number.parseInt(match[1], 10);
+}
+
+function qualityName(height: number): string {
+  if (height >= 2160) return "Ultra HD (2160p)";
+  if (height >= 1440) return "2K (1440p)";
+  if (height >= 1080) return "Full HD (1080p)";
+  if (height >= 720) return "HD (720p)";
+  if (height >= 480) return "Standard (480p)";
+  return `${height}p`;
+}
+
 export async function getTrendingVideos(): Promise<VideoSummary[]> {
   let response: ApiResponse<InvidiousVideoItem[]>;
 
@@ -305,25 +346,73 @@ export async function searchVideos(query: string): Promise<VideoSummary[]> {
 export async function getVideoDetails(videoId: string): Promise<VideoDetailResult> {
   const { data, instance } = await apiGet<InvidiousVideoDetail>(`/videos/${videoId}`);
 
-  const combinedStreams: VideoStreamInfo[] = (data.formatStreams ?? [])
-    .filter((stream) => !!stream.url)
-    .map((stream) => ({
-      url: resolveMediaUrl(stream.url, instance),
-      videoOnly: false,
-      quality: stream.quality ?? "combined",
-    }));
+  const dashUrl = resolveMediaUrl(data.dashUrl, instance);
+  const hlsUrl = resolveMediaUrl(data.hlsUrl, instance);
 
-  const adaptiveStreams: VideoStreamInfo[] = (data.adaptiveFormats ?? [])
+  const progressive = (data.formatStreams ?? [])
     .filter((stream) => !!stream.url)
-    .map((stream) => ({
-      url: resolveMediaUrl(stream.url, instance),
-      videoOnly: !stream.audioSampleRate,
-      quality: stream.resolution ?? stream.itag ?? "adaptive",
-    }));
+    .map((stream) => resolveMediaUrl(stream.url, instance));
+
+  const availableQualities = Array.from(
+    new Set(
+      [
+        ...(data.adaptiveFormats ?? [])
+          .filter((stream) => !stream.audioSampleRate)
+          .map((stream) => parseResolution(stream.resolution)),
+        ...(data.formatStreams ?? []).map((stream) =>
+          parseResolution(stream.resolution ?? stream.qualityLabel ?? stream.quality),
+        ),
+      ].filter((value) => value >= 360),
+    ),
+  ).sort((a, b) => b - a);
+
+  const playbackUrl = dashUrl || hlsUrl || progressive[0] || "";
+  const playbackType: VideoDetailResult["playbackType"] = dashUrl
+    ? "dash"
+    : hlsUrl
+      ? "hls"
+      : "progressive";
 
   const relatedVideos = keepVideoItems(data.recommendedVideos).map((item) =>
     toVideoSummary(item, instance),
   );
+
+  const progressiveSources = (data.formatStreams ?? [])
+    .filter((stream) => !!stream.url)
+    .map((stream) => {
+      const quality = parseResolution(
+        stream.resolution ?? stream.qualityLabel ?? stream.quality,
+      );
+      return {
+        quality,
+        url: resolveMediaUrl(stream.url, instance),
+      };
+    })
+    .filter((source) => source.quality >= 240)
+    .sort((a, b) => b.quality - a.quality);
+
+  const seenQualities = new Set<number>();
+  const qualityStreams: VideoDetailResult["qualityStreams"] = [];
+
+  if (playbackUrl) {
+    qualityStreams.push({
+      key: "auto",
+      label: "Auto",
+      quality: null,
+      url: playbackUrl,
+    });
+  }
+
+  for (const source of progressiveSources) {
+    if (seenQualities.has(source.quality)) continue;
+    seenQualities.add(source.quality);
+    qualityStreams.push({
+      key: `h-${source.quality}`,
+      label: qualityName(source.quality),
+      quality: source.quality,
+      url: source.url,
+    });
+  }
 
   return {
     videoId: data.videoId,
@@ -331,8 +420,11 @@ export async function getVideoDetails(videoId: string): Promise<VideoDetailResul
     description: data.description ?? "",
     uploaderName: data.author ?? "Unknown channel",
     thumbnail: pickThumbnail(data.videoThumbnails, instance),
-    videoStreams: [...combinedStreams, ...adaptiveStreams],
     relatedVideos,
+    playbackUrl,
+    playbackType,
+    availableQualities,
+    qualityStreams,
   };
 }
 
@@ -351,5 +443,8 @@ export async function getVideoComments(videoId: string): Promise<VideoComment[]>
     authorThumbnail: pickThumbnail(comment.authorThumbnails ?? [], instance),
   }));
 }
+
+
+
 
 

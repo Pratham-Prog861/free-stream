@@ -5,12 +5,12 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import VideoCard from "../components/VideoCard";
 import {
   getPopularVideos,
@@ -35,31 +35,26 @@ export default function HomeScreen() {
     return mode === "trending" ? "Trending" : "Popular";
   }, [isSearching, mode, query]);
 
-  const loadFeed = useCallback(
-    async (nextMode: FeedMode, silent = false) => {
-      if (!silent) setLoading(true);
-      setError(null);
-      setIsSearching(false);
+  const loadFeed = useCallback(async (nextMode: FeedMode, silent = false) => {
+    if (!silent) setLoading(true);
+    setError(null);
+    setIsSearching(false);
 
-      try {
-        const data =
-          nextMode === "trending"
-            ? await getTrendingVideos()
-            : await getPopularVideos();
-        setVideos(data);
-      } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : "Failed to load feed from Invidious.";
-        setError(message);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [],
-  );
+    try {
+      const data =
+        nextMode === "trending"
+          ? await getTrendingVideos()
+          : await getPopularVideos();
+      setVideos(data);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to load feed from Invidious.";
+      setError(message);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     loadFeed(mode);
@@ -103,7 +98,7 @@ export default function HomeScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.headerWrap}>
         <Text style={styles.brand}>FreeStream</Text>
         <Text style={styles.subtitle}>{title}</Text>
@@ -138,12 +133,11 @@ export default function HomeScreen() {
             }}
             style={[styles.tabButton, mode === "trending" && styles.tabButtonActive]}
           >
-            <Text
-              style={[styles.tabText, mode === "trending" && styles.tabTextActive]}
-            >
+            <Text style={[styles.tabText, mode === "trending" && styles.tabTextActive]}>
               Trending
             </Text>
           </Pressable>
+
           <Pressable
             onPress={() => {
               setMode("popular");
@@ -160,7 +154,7 @@ export default function HomeScreen() {
 
       {loading && !refreshing ? (
         <View style={styles.centerState}>
-          <ActivityIndicator size="large" color="#0EA5E9" />
+          <ActivityIndicator size="large" color="#FF0033" />
           <Text style={styles.stateText}>Loading videos...</Text>
         </View>
       ) : error ? (
@@ -184,9 +178,7 @@ export default function HomeScreen() {
         <FlatList
           contentContainerStyle={styles.listContent}
           data={videos}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           keyExtractor={(item) => item.id}
           ListEmptyComponent={
             <View style={styles.centerState}>
@@ -196,9 +188,7 @@ export default function HomeScreen() {
           renderItem={({ item }) => (
             <VideoCard
               video={item}
-              onPress={() =>
-                router.push({ pathname: "/video", params: { id: item.id } })
-              }
+              onPress={() => router.push({ pathname: "/video", params: { id: item.id } })}
             />
           )}
         />
@@ -210,15 +200,15 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#050816",
+    backgroundColor: "#0F0F0F",
   },
   headerWrap: {
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 6,
     paddingBottom: 10,
-    backgroundColor: "#091022",
+    backgroundColor: "#0F0F0F",
     borderBottomWidth: 1,
-    borderBottomColor: "#14213D",
+    borderBottomColor: "#272727",
   },
   brand: {
     fontSize: 24,
@@ -229,7 +219,7 @@ const styles = StyleSheet.create({
   subtitle: {
     marginTop: 4,
     fontSize: 13,
-    color: "#93C5FD",
+    color: "#B3B3B3",
   },
   searchRow: {
     marginTop: 12,
@@ -241,7 +231,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#1E293B",
     borderRadius: 14,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111827",
     color: "#E2E8F0",
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -251,10 +241,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 16,
     justifyContent: "center",
-    backgroundColor: "#0EA5E9",
+    backgroundColor: "#FF0033",
   },
   searchButtonText: {
-    color: "#02142D",
+    color: "#FFFFFF",
     fontWeight: "700",
   },
   tabRow: {
@@ -266,20 +256,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#171717",
     borderWidth: 1,
-    borderColor: "#1E293B",
+    borderColor: "#2A2A2A",
   },
   tabButtonActive: {
-    borderColor: "#38BDF8",
-    backgroundColor: "#082F49",
+    borderColor: "#525252",
+    backgroundColor: "#262626",
   },
   tabText: {
-    color: "#A5B4FC",
+    color: "#D4D4D4",
     fontWeight: "600",
   },
   tabTextActive: {
-    color: "#E0F2FE",
+    color: "#FFFFFF",
   },
   listContent: {
     paddingHorizontal: 16,
