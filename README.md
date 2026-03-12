@@ -54,3 +54,14 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Self-hosted Invidious setup
+
+1. Copy `.env.example` to `.env`.
+2. Set `EXPO_PUBLIC_INVIDIOUS_URL` to your Docker host LAN IP (not `127.0.0.1` for phone testing).
+3. Restart Expo with cache clear: `expo start -c`.
+
+Examples:
+- Physical Android/iPhone on same Wi-Fi: `http://192.168.x.x:3000`
+- Android emulator: `http://10.0.2.2:3000`
+- iOS simulator (same Mac host): `http://127.0.0.1:3000`
