@@ -2,6 +2,12 @@
 
 FreeStream is an Expo React Native app that browses and plays videos through the Invidious API.
 
+## Screenshots
+
+|                                   Home Screen                                    |                                    Video Screen                                    |                                                             Video Screen with Comments                                                              |
+| :------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------: |
+| <img src="./assets/screenshots/homescreen.jpeg" width="250" alt="Home Screen" /> | <img src="./assets/screenshots/videoscreen.jpeg" width="250" alt="Video Screen" /> | <img src="./assets/screenshots/videoscreen-with-comment-and-related-videos.jpeg" width="250" alt="Video Screen with Comments and Related Videos" /> |
+
 ## What it currently includes
 
 - Trending and Popular feeds
@@ -35,19 +41,19 @@ FreeStream is an Expo React Native app that browses and plays videos through the
 pnpm install
 ```
 
-2. Create env file:
+1. Create env file:
 
 ```bash
 cp .env.example .env
 ```
 
-3. Set `EXPO_PUBLIC_INVIDIOUS_URL` in `.env`:
+1. Set `EXPO_PUBLIC_INVIDIOUS_URL` in `.env`:
 
 - Physical phone on same Wi-Fi: `http://<your-lan-ip>:3000`
 - Android emulator: `http://10.0.2.2:3000`
 - iOS simulator on same host: `http://127.0.0.1:3000`
 
-4. Start the app:
+1. Start the app:
 
 ```bash
 pnpm start
